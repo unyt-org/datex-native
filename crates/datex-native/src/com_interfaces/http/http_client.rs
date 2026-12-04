@@ -62,7 +62,7 @@ impl HTTPClientInterfaceSetupDataNative {
                         let client = reqwest::Client::new();
                         let response = client
                             .post(&url)
-                            .body(block.to_bytes())
+                            .body(block.clone())
                             .send()
                             .await
                             .map_err(|e| {

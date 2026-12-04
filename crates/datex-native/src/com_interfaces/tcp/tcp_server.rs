@@ -1,6 +1,5 @@
 use core::{net::AddrParseError, result::Result};
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -101,13 +100,13 @@ impl TCPServerInterfaceSetupDataNative {
                                 },
                                 // socket send callback
                                 SendCallback::new_async(
-                                    move |block: DXBBlock| {
+                                    move |block: Vec<u8>| {
                                         let write = write.clone();
                                         async move {
                                             write
                                                 .lock()
                                                 .await
-                                                .write_all(&block.to_bytes())
+                                                .write_all(&block)
                                                 .await
                                                 .map_err(|e| {
                                                     error!(
