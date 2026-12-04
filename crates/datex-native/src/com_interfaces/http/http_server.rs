@@ -3,7 +3,6 @@ use core::str::FromStr;
 use std::{net::SocketAddr, ops::Deref};
 
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -71,9 +70,9 @@ impl HTTPServerInterfaceSetupDataNative {
                             yield Ok(request_body);
                         },
                         // socket send callback (single send per request)
-                        SendCallback::new_sync_once(move |block: DXBBlock| {
+                        SendCallback::new_sync_once(move |block: Vec<u8>| {
                             let response =
-                                Response::from_data(block.to_bytes());
+                                Response::from_data(block.clone());
                             request
                                 .respond(response)
                                 .map_err(|e| {

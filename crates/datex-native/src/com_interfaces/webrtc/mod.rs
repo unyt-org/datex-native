@@ -140,10 +140,10 @@ async fn create_webrtc_interface(
             SendCallback::new_async(move |block| {
                 let data_channel = data_channel.clone();
                 async move {
-                    let bytes = Bytes::from(block.to_bytes());
+                    let bytes = Bytes::from(block);
                     data_channel.send(&bytes).await.map(|_| SendSuccess::Sent).map_err(|e| {
                         error!("WebRTC DataChannel send error: {e}");
-                        SendFailure(Box::new(block))
+                        SendFailure(Box::new(bytes.to_vec()))
                     })
                 }
             }),

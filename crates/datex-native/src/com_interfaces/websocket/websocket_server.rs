@@ -1,6 +1,5 @@
 use core::{result::Result, str::FromStr};
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -105,13 +104,13 @@ impl WebSocketServerInterfaceSetupDataNative {
                                 },
                                 // socket send callback
                                 SendCallback::new_async(
-                                    move |block: DXBBlock| {
+                                    move |block: Vec<u8>| {
                                         let write = write.clone();
                                         async move {
                                             write
                                             .lock()
                                             .await
-                                            .send(Message::Binary(block.to_bytes().into())).await
+                                            .send(Message::Binary(block.clone().into())).await
                                             .map_err(|e| {
                                                 error!("WebSocket write error: {e}");
                                                 SendFailure(Box::new(block))

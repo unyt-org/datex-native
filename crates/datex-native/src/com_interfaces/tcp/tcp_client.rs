@@ -82,7 +82,7 @@ impl TCPClientInterfaceSetupDataNative {
                         write
                             .lock()
                             .await
-                            .write_all(&block.to_bytes())
+                            .write_all(&block)
                             .await
                             .map_err(|e| {
                                 error!("WebSocket write error: {e}");

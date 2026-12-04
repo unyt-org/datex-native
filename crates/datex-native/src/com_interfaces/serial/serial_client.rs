@@ -1,6 +1,5 @@
 use core::result::Result;
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::{
@@ -109,10 +108,10 @@ impl SerialClientInterfaceSetupDataNative {
                         }
                     }
                 },
-                SendCallback::new_sync(move |block: DXBBlock| {
+                SendCallback::new_sync(move |block: Vec<u8>| {
                     port.lock()
                         .unwrap()
-                        .write_all(block.to_bytes().as_slice())
+                        .write_all(block.as_slice())
                         .map_err(|e| {
                             error!("Serial write error: {e}");
                             SendFailure(Box::new(block))

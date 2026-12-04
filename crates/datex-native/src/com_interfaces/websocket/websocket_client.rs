@@ -11,7 +11,6 @@ use tungstenite::{Bytes, Message};
 use url::Url;
 
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -83,14 +82,14 @@ impl WebSocketClientInterfaceSetupDataNative {
                         }
                     }
                 },
-                SendCallback::new_async(move |block: DXBBlock| {
+                SendCallback::new_async(move |block: Vec<u8>| {
                     let write = write.clone();
                     async move {
                         write
                             .lock()
                             .await
                             .send(Message::Binary(Bytes::from(
-                                block.to_bytes(),
+                                block.clone(),
                             )))
                             .await
                             .map_err(|e| {
