@@ -1025,7 +1025,7 @@ dependencies = [
 
 [[package]]
 name = "datex-macro-utils"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "datex-core",
  "proc-macro2",
@@ -1035,7 +1035,7 @@ dependencies = [
 
 [[package]]
 name = "datex-macros-internal"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "deluxe",
  "pathdiff",
@@ -1070,7 +1070,7 @@ dependencies = [
 
 [[package]]
 name = "datex-native-macros"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "datex-macro-utils",
  "quote",
