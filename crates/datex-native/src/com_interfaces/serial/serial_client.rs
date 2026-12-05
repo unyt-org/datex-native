@@ -1,6 +1,5 @@
 use core::result::Result;
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::{
@@ -14,7 +13,10 @@ use datex_core::{
                     SendCallback, SendFailure, SendSuccess,
                     SocketConfiguration, SocketProperties,
                 },
-                properties::{ComInterfaceProperties, InterfaceDirection},
+                properties::{
+                    ComInterfaceProperties, InterfaceDirection,
+                    ReconnectionConfig,
+                },
             },
             default_setup_data::serial::serial_client::SerialClientInterfaceSetupData,
         },
@@ -28,7 +30,8 @@ use std::{
 };
 use tokio::task::spawn_blocking;
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct SerialClientInterfaceSetupDataNative(
     pub SerialClientInterfaceSetupData,
 );
@@ -107,13 +110,13 @@ impl SerialClientInterfaceSetupDataNative {
                         }
                     }
                 },
-                SendCallback::new_sync(move |block: DXBBlock| {
+                SendCallback::new_sync(move |block: Vec<u8>| {
                     port.lock()
                         .unwrap()
-                        .write_all(block.to_bytes().as_slice())
+                        .write_all(block.as_slice())
                         .map_err(|e| {
                             error!("Serial write error: {e}");
-                            SendFailure(Box::new(block))
+                            SendFailure::new(block)
                         })
                         .map(|_| SendSuccess::Sent)
                 }),
@@ -129,5 +132,9 @@ impl ComInterfaceAsyncFactory for SerialClientInterfaceSetupDataNative {
 
     fn get_default_properties() -> ComInterfaceProperties {
         SerialClientInterfaceSetupData::get_default_properties()
+    }
+
+    fn get_reconnection_config() -> ReconnectionConfig {
+        SerialClientInterfaceSetupData::get_reconnection_config()
     }
 }

@@ -1,6 +1,5 @@
 use core::{result::Result, str::FromStr};
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -9,7 +8,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -28,7 +27,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{WebSocketStream, accept_async};
 use tungstenite::Message;
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct WebSocketServerInterfaceSetupDataNative(
     pub WebSocketServerInterfaceSetupData,
 );
@@ -103,17 +103,18 @@ impl WebSocketServerInterfaceSetupDataNative {
                                 },
                                 // socket send callback
                                 SendCallback::new_async(
-                                    move |block: DXBBlock| {
+                                    move |block: Vec<u8>| {
                                         let write = write.clone();
                                         async move {
                                             write
                                             .lock()
                                             .await
-                                            .send(Message::Binary(block.to_bytes().into())).await
+                                            .send(Message::Binary(block.clone().into())).await
                                             .map_err(|e| {
                                                 error!("WebSocket write error: {e}");
-                                                SendFailure(Box::new(block))
+                                                SendFailure::new(block)
                                             })
+                                            .map(|_| SendSuccess::Sent)
                                         }
                                     },
                                 ),

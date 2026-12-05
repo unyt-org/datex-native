@@ -3,7 +3,6 @@ use core::str::FromStr;
 use std::{net::SocketAddr, ops::Deref};
 
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -21,7 +20,8 @@ use datex_core::{
     },
 };
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct HTTPServerInterfaceSetupDataNative(pub HTTPServerInterfaceSetupData);
 impl Deref for HTTPServerInterfaceSetupDataNative {
     type Target = HTTPServerInterfaceSetupData;
@@ -70,9 +70,8 @@ impl HTTPServerInterfaceSetupDataNative {
                             yield Ok(request_body);
                         },
                         // socket send callback (single send per request)
-                        SendCallback::new_sync_once(move |block: DXBBlock| {
-                            let response =
-                                Response::from_data(block.to_bytes());
+                        SendCallback::new_sync_once(move |block: Vec<u8>| {
+                            let response = Response::from_data(block.clone());
                             request
                                 .respond(response)
                                 .map_err(|e| {
@@ -80,7 +79,7 @@ impl HTTPServerInterfaceSetupDataNative {
                                         "HTTP response send error: {:#?}",
                                         e
                                     );
-                                    SendFailure(Box::new(block))
+                                    SendFailure::new(block)
                                 })
                                 .map(|_| SendSuccess::Sent)
                         }),

@@ -11,7 +11,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -21,6 +21,7 @@ use datex_core::{
         },
     },
 };
+
 mod channels;
 use channels::*;
 mod mapping;
@@ -32,6 +33,7 @@ use webrtc::{
 };
 
 #[derive(Datex)]
+#[datex(structural, no_deserialize)]
 pub struct WebRTCInterfaceSetupDataNative {
     pub setup: WebRTCInterfaceSetupData,
     #[datex(skip)]
@@ -137,11 +139,15 @@ async fn create_webrtc_interface(
             SendCallback::new_async(move |block| {
                 let data_channel = data_channel.clone();
                 async move {
-                    let bytes = Bytes::from(block.to_bytes());
-                    data_channel.send(&bytes).await.map(|_| ()).map_err(|e| {
-                        error!("WebRTC DataChannel send error: {e}");
-                        SendFailure(Box::new(block))
-                    })
+                    let bytes = Bytes::from(block);
+                    data_channel
+                        .send(&bytes)
+                        .await
+                        .map(|_| SendSuccess::Sent)
+                        .map_err(|e| {
+                            error!("WebRTC DataChannel send error: {e}");
+                            SendFailure::new(bytes.to_vec())
+                        })
                 }
             }),
         ),
@@ -159,7 +165,15 @@ mod tests {
 
     use super::*;
     use datex_core::{
-        global::dxb_block::DXBBlock,
+        global::{
+            dxb_block::{
+                dxb_builder::DXBBlockBuilder,
+                unaddressed_dxb_block::UnaddressedDXBBlock,
+            },
+            protocol_structures::{
+                block_header::BlockId, routing_header::EndpointReceivers,
+            },
+        },
         network::com_interfaces::{
             com_interface::factory::SendSuccess,
             default_setup_data::webrtc::{
@@ -167,6 +181,7 @@ mod tests {
             },
         },
         utils::async_iterators::async_next_pin_box,
+        values::core_values::endpoint::Endpoint,
     };
 
     pub struct MemoryWebRTCSignaling {
@@ -285,7 +300,7 @@ mod tests {
         .expect("WebRTC receive iterator yielded error")
     }
 
-    async fn send_block(socket: &SocketConfiguration, block: DXBBlock) {
+    async fn send_block(socket: &SocketConfiguration, block: Vec<u8>) {
         let send_callback = socket
             .send_callback
             .as_ref()
@@ -306,6 +321,19 @@ mod tests {
                     .expect("async WebRTC send failed");
             }
         }
+    }
+
+    fn build_example_block(body: &[u8]) -> Vec<u8> {
+        DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(body)
+            .with_is_end_of_context(true)
+            .with_is_end_of_section(true)
+            .build_unencrypted()
+            .build_addressed_block(
+                EndpointReceivers::new_single(Endpoint::LOCAL),
+                0,
+                false,
+            )
     }
 
     #[tokio::test]
@@ -345,20 +373,18 @@ mod tests {
         let mut offerer_socket = next_socket(&mut offerer_interface).await;
         let mut answerer_socket = next_socket(&mut answerer_interface).await;
 
-        let offerer_to_answerer =
-            DXBBlock::new_with_body(b"hello from offerer");
-        let offerer_to_answerer_bytes = offerer_to_answerer.to_bytes();
+        let offerer_to_answerer_bytes =
+            build_example_block(b"hello from offerer");
 
-        send_block(&offerer_socket, offerer_to_answerer).await;
+        send_block(&offerer_socket, offerer_to_answerer_bytes.clone()).await;
 
         let received_on_answerer = next_bytes(&mut answerer_socket).await;
         assert_eq!(received_on_answerer, offerer_to_answerer_bytes);
 
-        let answerer_to_offerer =
-            DXBBlock::new_with_body(b"hello from answerer");
-        let answerer_to_offerer_bytes = answerer_to_offerer.to_bytes();
+        let answerer_to_offerer_bytes =
+            build_example_block(b"hello from answerer");
 
-        send_block(&answerer_socket, answerer_to_offerer).await;
+        send_block(&answerer_socket, answerer_to_offerer_bytes.clone()).await;
 
         let received_on_offerer = next_bytes(&mut offerer_socket).await;
         assert_eq!(received_on_offerer, answerer_to_offerer_bytes);

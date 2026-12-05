@@ -5,7 +5,10 @@ use crate::utils::{
 use datex_core::{
     decompiler::{
         DecompileOptions, FormattingMode, FormattingOptions,
-        apply_syntax_highlighting, decompile_value,
+        ast_to_source_code::{
+            apply_syntax_highlighting::apply_syntax_highlighting,
+            value_to_source_code,
+        },
     },
     runtime::{
         Runtime,
@@ -140,7 +143,7 @@ pub async fn repl(options: ReplOptions) -> Result<(), ReplError> {
                     }
                 }
                 ReplCommand::Execute(line) => {
-                    let result = runtime.execute(&line, &[], Some(&mut execution_context)).await;
+                    let result = runtime.execute(&line, &[], Some(&mut execution_context), false).await;
 
                     let mut result_string = None;
 
@@ -156,12 +159,11 @@ pub async fn repl(options: ReplOptions) -> Result<(), ReplError> {
                     }
 
                     else if let Some(result) = result.unwrap() {
-                        let decompiled_value = decompile_value(&result, DecompileOptions {
+                        let decompiled_value = value_to_source_code(&result, DecompileOptions {
                             formatting_options: FormattingOptions {
                                 mode: FormattingMode::pretty(),
                                 json_compat: false,
                                 colorized: true,
-                                add_variant_suffix: true
                             },
                             resolve_slots: true,
                         });
@@ -209,7 +211,7 @@ fn repl_loop(
     history_cache_path.push("repl-history.txt");
 
     let mut rl = rustyline::Editor::<DatexSyntaxHelper, _>::new()?;
-    rl.load_history(&history_cache_path).is_ok();
+    rl.load_history(&history_cache_path)?;
     rl.set_helper(Some(DatexSyntaxHelper));
     rl.enable_bracketed_paste(true);
     rl.set_auto_add_history(true);

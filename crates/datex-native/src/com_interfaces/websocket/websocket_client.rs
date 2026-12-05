@@ -11,7 +11,6 @@ use tungstenite::{Bytes, Message};
 use url::Url;
 
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -20,9 +19,12 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
-                properties::{ComInterfaceProperties, InterfaceDirection},
+                properties::{
+                    ComInterfaceProperties, InterfaceDirection,
+                    ReconnectionConfig,
+                },
             },
             default_setup_data::{
                 http_common::parse_url,
@@ -33,7 +35,8 @@ use datex_core::{
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct WebSocketClientInterfaceSetupDataNative(
     pub WebSocketClientInterfaceSetupData,
 );
@@ -80,20 +83,19 @@ impl WebSocketClientInterfaceSetupDataNative {
                         }
                     }
                 },
-                SendCallback::new_async(move |block: DXBBlock| {
+                SendCallback::new_async(move |block: Vec<u8>| {
                     let write = write.clone();
                     async move {
                         write
                             .lock()
                             .await
-                            .send(Message::Binary(Bytes::from(
-                                block.to_bytes(),
-                            )))
+                            .send(Message::Binary(Bytes::from(block.clone())))
                             .await
                             .map_err(|e| {
                                 error!("WebSocket write error: {e}");
-                                SendFailure(Box::new(block))
+                                SendFailure::new(block)
                             })
+                            .map(|_| SendSuccess::Sent)
                     }
                 }),
             ),
@@ -141,5 +143,9 @@ impl ComInterfaceAsyncFactory for WebSocketClientInterfaceSetupDataNative {
 
     fn get_default_properties() -> ComInterfaceProperties {
         WebSocketClientInterfaceSetupData::get_default_properties()
+    }
+
+    fn get_reconnection_config() -> ReconnectionConfig {
+        WebSocketClientInterfaceSetupData::get_reconnection_config()
     }
 }

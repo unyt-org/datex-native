@@ -7,7 +7,6 @@ on:
       - completed
 
 jobs:
-
     get-ref:
       name: Get nightly ref
       runs-on: ubuntu-latest

@@ -9,10 +9,12 @@ use datex_core::network::{
     com_interfaces::com_interface::{
         factory::{
             ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
-            ComInterfaceConfiguration, SendCallback, SendFailure,
+            ComInterfaceConfiguration, SendCallback, SendFailure, SendSuccess,
             SocketConfiguration, SocketProperties,
         },
-        properties::{ComInterfaceProperties, InterfaceDirection},
+        properties::{
+            ComInterfaceProperties, InterfaceDirection, ReconnectionConfig,
+        },
     },
 };
 use futures_util::lock::Mutex;
@@ -23,7 +25,8 @@ use tokio::{
     net::TcpStream,
 };
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct TCPClientInterfaceSetupDataNative(pub TCPClientInterfaceSetupData);
 impl Deref for TCPClientInterfaceSetupDataNative {
     type Target = TCPClientInterfaceSetupData;
@@ -79,12 +82,13 @@ impl TCPClientInterfaceSetupDataNative {
                         write
                             .lock()
                             .await
-                            .write_all(&block.to_bytes())
+                            .write_all(&block)
                             .await
                             .map_err(|e| {
                                 error!("WebSocket write error: {e}");
-                                SendFailure(Box::new(block))
+                                SendFailure::new(block)
                             })
+                            .map(|_| SendSuccess::Sent)
                     }
                 }),
             ),
@@ -99,6 +103,10 @@ impl ComInterfaceAsyncFactory for TCPClientInterfaceSetupDataNative {
 
     fn get_default_properties() -> ComInterfaceProperties {
         TCPClientInterfaceSetupData::get_default_properties()
+    }
+
+    fn get_reconnection_config() -> ReconnectionConfig {
+        TCPClientInterfaceSetupData::get_reconnection_config()
     }
 }
 

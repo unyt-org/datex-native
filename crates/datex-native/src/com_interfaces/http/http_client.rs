@@ -12,8 +12,8 @@ use datex_core::{
             com_interface::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceConfiguration,
-                    SendCallback, SendFailure, SocketConfiguration,
-                    SocketProperties,
+                    SendCallback, SendFailure, SendSuccess,
+                    SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -22,7 +22,8 @@ use datex_core::{
     },
 };
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct HTTPClientInterfaceSetupDataNative(pub HTTPClientInterfaceSetupData);
 impl Deref for HTTPClientInterfaceSetupDataNative {
     type Target = HTTPClientInterfaceSetupData;
@@ -60,28 +61,28 @@ impl HTTPClientInterfaceSetupDataNative {
                         let client = reqwest::Client::new();
                         let response = client
                             .post(&url)
-                            .body(block.to_bytes())
+                            .body(block.clone())
                             .send()
                             .await
                             .map_err(|e| {
                                 println!("HTTP request error: {:#?}", e);
-                                SendFailure(Box::new(block.clone()))
+                                SendFailure::new(block.clone())
                             })?;
                         let status = response.status();
                         let bytes = response.bytes().await.map_err(|e| {
                             println!("HTTP response read error: {:#?}", e);
-                            SendFailure(Box::new(block.clone()))
+                            SendFailure::new(block.clone())
                         })?;
                         response_sender.start_send(bytes.to_vec()).unwrap();
 
                         if status.is_success() {
-                            Ok(())
+                            Ok(SendSuccess::Sent)
                         } else {
                             println!(
                                 "HTTP request failed with status: {}",
                                 status
                             );
-                            Err(SendFailure(Box::new(block)))
+                            Err(SendFailure::new(block))
                         }
                     }
                 }),

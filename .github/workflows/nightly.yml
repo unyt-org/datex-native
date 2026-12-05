@@ -174,22 +174,23 @@ jobs:
         if: contains(matrix.target, 'apple-darwin')
         run: zip -r $RUNNER_TEMP/datex-signed.zip target/${{ matrix.target }}/release/datex
 
-      - name: Upload the binary for notarization (macOS)
-        if: contains(matrix.target, 'apple-darwin')
-        env:
-          APPLE_APP_STORE_KEY_ID: ${{ secrets.APPLE_APP_STORE_KEY_ID }}
-          APPLE_APP_STORE_ISSUER: ${{ secrets.APPLE_APP_STORE_ISSUER }}
-        run: |
-          xcrun notarytool submit $RUNNER_TEMP/datex-signed.zip \
-            --key "${{ steps.keychain.outputs.auth_key_path }}" \
-            --key-id "$APPLE_APP_STORE_KEY_ID" \
-            --issuer "$APPLE_APP_STORE_ISSUER" \
-            --wait
-      - name: Check notarization
-        if: contains(matrix.target, 'apple-darwin')
-        run: |
-          codesign -vvvv -R="notarized" --check-notarization target/${{ matrix.target }}/release/datex
-          spctl -a -vvv -t install target/${{ matrix.target }}/release/datex
+      # FIXME: Notarization is currently disabled
+      #      - name: Upload the binary for notarization (macOS)
+      #        if: contains(matrix.target, 'apple-darwin')
+      #        env:
+      #          APPLE_APP_STORE_KEY_ID: ${{ secrets.APPLE_APP_STORE_KEY_ID }}
+      #          APPLE_APP_STORE_ISSUER: ${{ secrets.APPLE_APP_STORE_ISSUER }}
+      #        run: |
+      #          xcrun notarytool submit $RUNNER_TEMP/datex-signed.zip \
+      #            --key "${{ steps.keychain.outputs.auth_key_path }}" \
+      #            --key-id "$APPLE_APP_STORE_KEY_ID" \
+      #            --issuer "$APPLE_APP_STORE_ISSUER" \
+      #            --wait
+      #      - name: Check notarization
+      #        if: contains(matrix.target, 'apple-darwin')
+      #        run: |
+      #          codesign -vvvv -R="notarized" --check-notarization target/${{ matrix.target }}/release/datex
+      #          spctl -a -vvv -t install target/${{ matrix.target }}/release/datex
       # - name: Install Deno
       #   uses: denoland/setup-deno@v2
       #   with:

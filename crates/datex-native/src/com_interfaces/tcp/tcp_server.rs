@@ -1,6 +1,5 @@
 use core::{net::AddrParseError, result::Result};
 use datex_core::{
-    global::dxb_block::DXBBlock,
     macros::Datex,
     network::{
         com_hub::errors::ComInterfaceCreateError,
@@ -9,7 +8,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -28,7 +27,8 @@ use tokio::{
     },
 };
 
-#[derive(Datex)]
+#[derive(Datex, Clone)]
+#[datex(structural)]
 pub struct TCPServerInterfaceSetupDataNative(pub TCPServerInterfaceSetupData);
 
 impl Deref for TCPServerInterfaceSetupDataNative {
@@ -99,20 +99,21 @@ impl TCPServerInterfaceSetupDataNative {
                                 },
                                 // socket send callback
                                 SendCallback::new_async(
-                                    move |block: DXBBlock| {
+                                    move |block: Vec<u8>| {
                                         let write = write.clone();
                                         async move {
                                             write
                                                 .lock()
                                                 .await
-                                                .write_all(&block.to_bytes())
+                                                .write_all(&block)
                                                 .await
                                                 .map_err(|e| {
                                                     error!(
                                                         "TCP write error: {e}"
                                                     );
-                                                    SendFailure(Box::new(block))
+                                                    SendFailure::new(block)
                                                 })
+                                                .map(|_| SendSuccess::Sent)
                                         }
                                     },
                                 ),
