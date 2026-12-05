@@ -12,8 +12,8 @@ use datex_core::{
             com_interface::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceConfiguration,
-                    SendCallback, SendFailure, SocketConfiguration,
-                    SocketProperties,
+                    SendCallback, SendFailure, SendSuccess,
+                    SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -21,7 +21,6 @@ use datex_core::{
         },
     },
 };
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
 
 #[derive(Datex, Clone)]
 #[datex(structural)]
@@ -67,12 +66,12 @@ impl HTTPClientInterfaceSetupDataNative {
                             .await
                             .map_err(|e| {
                                 println!("HTTP request error: {:#?}", e);
-                                SendFailure::new((block.clone()))
+                                SendFailure::new(block.clone())
                             })?;
                         let status = response.status();
                         let bytes = response.bytes().await.map_err(|e| {
                             println!("HTTP response read error: {:#?}", e);
-                            SendFailure::new((block.clone()))
+                            SendFailure::new(block.clone())
                         })?;
                         response_sender.start_send(bytes.to_vec()).unwrap();
 

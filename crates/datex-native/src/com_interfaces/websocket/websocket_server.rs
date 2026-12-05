@@ -8,7 +8,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -23,7 +23,6 @@ use futures_util::{
 };
 use log::{error, info};
 use std::{net::SocketAddr, ops::Deref, sync::Arc};
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{WebSocketStream, accept_async};
 use tungstenite::Message;

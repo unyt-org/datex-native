@@ -1,11 +1,17 @@
 use colored::Colorize;
 use datex_core::{
-    decompiler::{DecompileOptions, FormattingOptions},
+    decompiler::{
+        DecompileOptions, FormattingOptions,
+        ast_to_source_code::value_to_source_code,
+    },
     network::{
         com_hub::InterfacePriority,
         com_interfaces::default_setup_data::websocket::websocket_client::WebSocketClientInterfaceSetupData,
     },
-    runtime::{Runtime, RuntimeConfig, RuntimeRunner},
+    runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner},
+    traits::convert_value_container::{
+        ConvertValueContainer, DeserializationError,
+    },
     values::core_values::endpoint::Endpoint,
 };
 use datex_native::com_interfaces::register_native_interface_factories;
@@ -13,9 +19,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use datex_core::decompiler::ast_to_source_code::value_to_source_code;
-use datex_core::runtime::CustomRuntimeInfo;
-use datex_core::traits::convert_value_container::{ConvertValueContainer, DeserializationError};
 
 #[derive(Debug)]
 pub enum ConfigError {
@@ -119,12 +122,14 @@ pub fn get_config(
     config.load_host_env_vars();
 
     // set path to the .datex folder if no vault_location is set in the config
-    if config.vault_location.is_none() && let Some(home_dir) = home::home_dir() {
+    if config.vault_location.is_none()
+        && let Some(home_dir) = home::home_dir()
+    {
         let mut vault_path = home_dir.clone();
         vault_path.push(".datex");
         config.vault_location = Some(vault_path.to_string_lossy().into_owned());
     }
-    
+
     Ok(config)
 }
 
@@ -140,10 +145,14 @@ where
 
     let device_info = os_info::get();
 
-    let runner = RuntimeRunner::new(config, CustomRuntimeInfo {
-        device_type: Some(device_info.to_string()),
-        ..Default::default()
-    }).await;
+    let runner = RuntimeRunner::new(
+        config,
+        CustomRuntimeInfo {
+            device_type: Some(device_info.to_string()),
+            ..Default::default()
+        },
+    )
+    .await;
     register_native_interface_factories(&runner.runtime.com_hub());
 
     Ok(runner

@@ -19,9 +19,12 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
-                properties::{ComInterfaceProperties, InterfaceDirection},
+                properties::{
+                    ComInterfaceProperties, InterfaceDirection,
+                    ReconnectionConfig,
+                },
             },
             default_setup_data::{
                 http_common::parse_url,
@@ -30,8 +33,6 @@ use datex_core::{
         },
     },
 };
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
-use datex_core::network::com_interfaces::com_interface::properties::ReconnectionConfig;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 #[derive(Datex, Clone)]
@@ -88,9 +89,7 @@ impl WebSocketClientInterfaceSetupDataNative {
                         write
                             .lock()
                             .await
-                            .send(Message::Binary(Bytes::from(
-                                block.clone(),
-                            )))
+                            .send(Message::Binary(Bytes::from(block.clone())))
                             .await
                             .map_err(|e| {
                                 error!("WebSocket write error: {e}");

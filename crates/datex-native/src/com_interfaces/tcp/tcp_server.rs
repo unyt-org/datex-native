@@ -8,7 +8,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -19,7 +19,6 @@ use datex_core::{
 use futures::lock::Mutex;
 use log::{error, info, warn};
 use std::{io, net::SocketAddr, ops::Deref, sync::Arc};
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{

@@ -13,7 +13,10 @@ use datex_core::{
                     SendCallback, SendFailure, SendSuccess,
                     SocketConfiguration, SocketProperties,
                 },
-                properties::{ComInterfaceProperties, InterfaceDirection},
+                properties::{
+                    ComInterfaceProperties, InterfaceDirection,
+                    ReconnectionConfig,
+                },
             },
             default_setup_data::serial::serial_client::SerialClientInterfaceSetupData,
         },
@@ -25,7 +28,6 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use datex_core::network::com_interfaces::com_interface::properties::ReconnectionConfig;
 use tokio::task::spawn_blocking;
 
 #[derive(Datex, Clone)]

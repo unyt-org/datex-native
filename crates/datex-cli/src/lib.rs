@@ -1,15 +1,16 @@
 use datex_core::{
     decompiler::{
         DecompileOptions, FormattingMode, FormattingOptions,
+        ast_to_source_code::value_to_source_code,
     },
     lsp::create_lsp,
-    runtime::{RuntimeConfig, RuntimeRunner},
+    runtime::{
+        CustomRuntimeInfo, RuntimeConfig, RuntimeRunner,
+        execution::context::ExecutionContext,
+    },
     values::core_values::endpoint::Endpoint,
 };
 use std::path::PathBuf;
-use datex_core::decompiler::ast_to_source_code::value_to_source_code;
-use datex_core::runtime::CustomRuntimeInfo;
-use datex_core::runtime::execution::context::ExecutionContext;
 use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
 mod command_line_args;
@@ -47,7 +48,7 @@ pub async fn run() {
                     CustomRuntimeInfo {
                         device_type: Some("datex-lsp".to_string()),
                         ..Default::default()
-                    }
+                    },
                 )
                 .await
                 .run(async |runtime| {
@@ -81,7 +82,9 @@ async fn execute_file(run: command_line_args::Run) {
         run_runtime_with_config(run.config.as_ref(), false, async |runtime| {
             let file_contents =
                 std::fs::read_to_string(file).expect("Could not read file");
-            let _result = runtime.execute(&file_contents, &[], None::<ExecutionContext>, false).await;
+            let _result = runtime
+                .execute(&file_contents, &[], None::<ExecutionContext>, false)
+                .await;
             if let Err(e) = _result {
                 eprintln!("{}", e);
             } else {
