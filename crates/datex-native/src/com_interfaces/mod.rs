@@ -34,16 +34,19 @@ pub fn register_native_interface_factories(com_hub: &ComHub) {
 #[cfg(test)]
 pub mod tests {
     use datex_core::{
+        global::{
+            dxb_block::dxb_builder::DXBBlockBuilder,
+            protocol_structures::{
+                block_header::BlockId, routing_header::EndpointReceivers,
+            },
+        },
         network::com_interfaces::com_interface::factory::{
             ComInterfaceConfiguration, SendCallback, SocketConfiguration,
             SocketDataIterator,
         },
         utils::async_iterators::async_next_pin_box,
+        values::core_values::endpoint::Endpoint,
     };
-    use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
-    use datex_core::global::protocol_structures::block_header::BlockId;
-    use datex_core::global::protocol_structures::routing_header::EndpointReceivers;
-    use datex_core::values::core_values::endpoint::Endpoint;
 
     fn build_example_block(body: &[u8]) -> Vec<u8> {
         DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
@@ -51,7 +54,11 @@ pub mod tests {
             .with_is_end_of_context(true)
             .with_is_end_of_section(true)
             .build_unencrypted()
-            .build_addressed_block(EndpointReceivers::new_single(Endpoint::LOCAL), 0, false)
+            .build_addressed_block(
+                EndpointReceivers::new_single(Endpoint::LOCAL),
+                0,
+                false,
+            )
     }
 
     /// Test utility function to test client-server communication for two sockets

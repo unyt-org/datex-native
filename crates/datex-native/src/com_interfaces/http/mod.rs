@@ -13,23 +13,24 @@ mod tests {
             test_send_block_sync_once_callback,
         },
     };
-    use datex_core::{
-        network::com_interfaces::com_interface::factory::ComInterfaceAsyncFactory,
-    };
+    use datex_core::network::com_interfaces::com_interface::factory::ComInterfaceAsyncFactory;
     use ntest_timeout::timeout;
     use tokio::join;
 
     use datex_core::{
+        global::{
+            dxb_block::dxb_builder::DXBBlockBuilder,
+            protocol_structures::{
+                block_header::BlockId, routing_header::EndpointReceivers,
+            },
+        },
         network::com_interfaces::default_setup_data::http::{
             http_client::HTTPClientInterfaceSetupData,
             http_server::HTTPServerInterfaceSetupData,
         },
         utils::async_iterators::async_next_pin_box,
+        values::core_values::endpoint::Endpoint,
     };
-    use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
-    use datex_core::global::protocol_structures::block_header::BlockId;
-    use datex_core::global::protocol_structures::routing_header::EndpointReceivers;
-    use datex_core::values::core_values::endpoint::Endpoint;
 
     fn build_example_block(body: &[u8]) -> Vec<u8> {
         DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
@@ -37,7 +38,11 @@ mod tests {
             .with_is_end_of_context(true)
             .with_is_end_of_section(true)
             .build_unencrypted()
-            .build_addressed_block(EndpointReceivers::new_single(Endpoint::LOCAL), 0, false)
+            .build_addressed_block(
+                EndpointReceivers::new_single(Endpoint::LOCAL),
+                0,
+                false,
+            )
     }
 
     #[tokio::test]
