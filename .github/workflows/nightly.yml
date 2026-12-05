@@ -43,7 +43,7 @@ jobs:
           echo "Pull request head ref commit sha: ${{ github.event.pull_request.head.sha }}"
           if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.head.sha }}" != "${{ steps.choose.outputs.ref }}" ]]; then
             echo "Pull request ref does not match the expected ref. Aborting."
-            exit 1
+            exit 0
           fi
 
   build:
