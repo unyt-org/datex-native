@@ -80,7 +80,7 @@ impl HTTPServerInterfaceSetupDataNative {
                                         "HTTP response send error: {:#?}",
                                         e
                                     );
-                                    SendFailure(Box::new(block))
+                                    SendFailure::new(block)
                                 })
                                 .map(|_| SendSuccess::Sent)
                         }),
