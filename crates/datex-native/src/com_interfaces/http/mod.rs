@@ -14,7 +14,6 @@ mod tests {
         },
     };
     use datex_core::{
-        global::dxb_block::DXBBlock,
         network::com_interfaces::com_interface::factory::ComInterfaceAsyncFactory,
     };
     use ntest_timeout::timeout;
@@ -27,6 +26,19 @@ mod tests {
         },
         utils::async_iterators::async_next_pin_box,
     };
+    use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use datex_core::global::protocol_structures::block_header::BlockId;
+    use datex_core::global::protocol_structures::routing_header::EndpointReceivers;
+    use datex_core::values::core_values::endpoint::Endpoint;
+
+    fn build_example_block(body: &[u8]) -> Vec<u8> {
+        DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(body)
+            .with_is_end_of_context(true)
+            .with_is_end_of_section(true)
+            .build_unencrypted()
+            .build_addressed_block(EndpointReceivers::new_single(Endpoint::LOCAL), 0, false)
+    }
 
     #[tokio::test]
     #[timeout(100000)]
@@ -81,10 +93,10 @@ mod tests {
         );
 
         // send data from client to server and back
-        let message = DXBBlock::new_with_body(b"request");
+        let message = build_example_block(b"request");
         let message_clone = message.clone();
 
-        let response_message = DXBBlock::new_with_body(b"response");
+        let response_message = build_example_block(b"response");
         let response_message_clone = response_message.clone();
 
         join!(
