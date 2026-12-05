@@ -34,13 +34,25 @@ pub fn register_native_interface_factories(com_hub: &ComHub) {
 #[cfg(test)]
 pub mod tests {
     use datex_core::{
-        global::dxb_block::DXBBlock,
         network::com_interfaces::com_interface::factory::{
             ComInterfaceConfiguration, SendCallback, SocketConfiguration,
             SocketDataIterator,
         },
         utils::async_iterators::async_next_pin_box,
     };
+    use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use datex_core::global::protocol_structures::block_header::BlockId;
+    use datex_core::global::protocol_structures::routing_header::EndpointReceivers;
+    use datex_core::values::core_values::endpoint::Endpoint;
+
+    fn build_example_block(body: &[u8]) -> Vec<u8> {
+        DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(body)
+            .with_is_end_of_context(true)
+            .with_is_end_of_section(true)
+            .build_unencrypted()
+            .build_addressed_block(EndpointReceivers::new_single(Endpoint::LOCAL), 0, false)
+    }
 
     /// Test utility function to test client-server communication for two sockets
     /// Sends and receives data in both directions
@@ -49,7 +61,7 @@ pub mod tests {
         client_socket_configuration: SocketConfiguration,
     ) {
         // send data from client to server
-        let message = DXBBlock::new_with_body(b"Hello, World!");
+        let message = build_example_block(b"Hello, World!");
         test_send_block_async_callback(
             &client_socket_configuration.send_callback,
             message.clone(),
@@ -64,7 +76,7 @@ pub mod tests {
         .await;
 
         // send data from server to client
-        let response_message = DXBBlock::new_with_body(b"Hello back!");
+        let response_message = build_example_block(b"Hello back!");
         test_send_block_async_callback(
             &server_socket_configuration.send_callback,
             response_message.clone(),
@@ -110,7 +122,7 @@ pub mod tests {
     /// Asserts that the callback is asynchronous and successfully sends the block.
     pub(crate) async fn test_send_block_async_callback(
         send_callback: &Option<SendCallback>,
-        block: DXBBlock,
+        block: Vec<u8>,
     ) {
         match send_callback {
             Some(SendCallback::Async(callback)) => {
@@ -124,7 +136,7 @@ pub mod tests {
     /// Asserts that the callback is asynchronous and successfully sends the block.
     pub(crate) fn test_send_block_sync_once_callback(
         send_callback: &Option<SendCallback>,
-        block: DXBBlock,
+        block: Vec<u8>,
     ) {
         match send_callback {
             Some(SendCallback::SyncOnce(callback)) => {
@@ -138,13 +150,13 @@ pub mod tests {
     /// Asserts that the received block matches the provided block.
     pub(crate) async fn test_receive_block(
         block_iterator: &mut SocketDataIterator,
-        matches_block: DXBBlock,
+        matches_block: Vec<u8>,
     ) {
         let received_block = async_next_pin_box(block_iterator).await;
         assert!(received_block.is_some());
         let received_block = received_block.unwrap();
         assert!(received_block.is_ok());
         let received_data = received_block.unwrap();
-        assert_eq!(received_data, matches_block.to_bytes());
+        assert_eq!(received_data, matches_block);
     }
 }
