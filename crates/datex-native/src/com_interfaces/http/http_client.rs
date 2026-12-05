@@ -67,12 +67,12 @@ impl HTTPClientInterfaceSetupDataNative {
                             .await
                             .map_err(|e| {
                                 println!("HTTP request error: {:#?}", e);
-                                SendFailure(Box::new(block.clone()))
+                                SendFailure::new((block.clone()))
                             })?;
                         let status = response.status();
                         let bytes = response.bytes().await.map_err(|e| {
                             println!("HTTP response read error: {:#?}", e);
-                            SendFailure(Box::new(block.clone()))
+                            SendFailure::new((block.clone()))
                         })?;
                         response_sender.start_send(bytes.to_vec()).unwrap();
 
@@ -83,7 +83,7 @@ impl HTTPClientInterfaceSetupDataNative {
                                 "HTTP request failed with status: {}",
                                 status
                             );
-                            Err(SendFailure(Box::new(block)))
+                            Err(SendFailure::new(block))
                         }
                     }
                 }),

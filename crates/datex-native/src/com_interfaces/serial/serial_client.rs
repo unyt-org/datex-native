@@ -114,7 +114,7 @@ impl SerialClientInterfaceSetupDataNative {
                         .write_all(block.as_slice())
                         .map_err(|e| {
                             error!("Serial write error: {e}");
-                            SendFailure(Box::new(block))
+                            SendFailure::new(block)
                         })
                         .map(|_| SendSuccess::Sent)
                 }),
