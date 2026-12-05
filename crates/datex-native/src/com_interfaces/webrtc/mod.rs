@@ -11,7 +11,7 @@ use datex_core::{
                 factory::{
                     ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
                     ComInterfaceConfiguration, SendCallback, SendFailure,
-                    SocketConfiguration, SocketProperties,
+                    SendSuccess, SocketConfiguration, SocketProperties,
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
@@ -21,7 +21,6 @@ use datex_core::{
         },
     },
 };
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
 
 mod channels;
 use channels::*;
@@ -141,10 +140,14 @@ async fn create_webrtc_interface(
                 let data_channel = data_channel.clone();
                 async move {
                     let bytes = Bytes::from(block);
-                    data_channel.send(&bytes).await.map(|_| SendSuccess::Sent).map_err(|e| {
-                        error!("WebRTC DataChannel send error: {e}");
-                        SendFailure::new((bytes.to_vec()))
-                    })
+                    data_channel
+                        .send(&bytes)
+                        .await
+                        .map(|_| SendSuccess::Sent)
+                        .map_err(|e| {
+                            error!("WebRTC DataChannel send error: {e}");
+                            SendFailure::new(bytes.to_vec())
+                        })
                 }
             }),
         ),

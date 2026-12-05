@@ -71,8 +71,7 @@ impl HTTPServerInterfaceSetupDataNative {
                         },
                         // socket send callback (single send per request)
                         SendCallback::new_sync_once(move |block: Vec<u8>| {
-                            let response =
-                                Response::from_data(block.clone());
+                            let response = Response::from_data(block.clone());
                             request
                                 .respond(response)
                                 .map_err(|e| {

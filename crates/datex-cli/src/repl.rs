@@ -5,6 +5,10 @@ use crate::utils::{
 use datex_core::{
     decompiler::{
         DecompileOptions, FormattingMode, FormattingOptions,
+        ast_to_source_code::{
+            apply_syntax_highlighting::apply_syntax_highlighting,
+            value_to_source_code,
+        },
     },
     runtime::{
         Runtime,
@@ -25,8 +29,6 @@ use rustyline::{
     validate::{ValidationContext, ValidationResult, Validator},
 };
 use std::{path::PathBuf, str::FromStr, thread::spawn};
-use datex_core::decompiler::ast_to_source_code::apply_syntax_highlighting::apply_syntax_highlighting;
-use datex_core::decompiler::ast_to_source_code::value_to_source_code;
 
 struct DatexSyntaxHelper;
 

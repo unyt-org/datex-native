@@ -9,17 +9,17 @@ use datex_core::network::{
     com_interfaces::com_interface::{
         factory::{
             ComInterfaceAsyncFactory, ComInterfaceAsyncFactoryResult,
-            ComInterfaceConfiguration, SendCallback, SendFailure,
+            ComInterfaceConfiguration, SendCallback, SendFailure, SendSuccess,
             SocketConfiguration, SocketProperties,
         },
-        properties::{ComInterfaceProperties, InterfaceDirection},
+        properties::{
+            ComInterfaceProperties, InterfaceDirection, ReconnectionConfig,
+        },
     },
 };
 use futures_util::lock::Mutex;
 use log::{error, warn};
 use std::{net::SocketAddr, ops::Deref, sync::Arc};
-use datex_core::network::com_interfaces::com_interface::factory::SendSuccess;
-use datex_core::network::com_interfaces::com_interface::properties::ReconnectionConfig;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
