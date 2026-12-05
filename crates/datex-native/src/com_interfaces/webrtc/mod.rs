@@ -165,6 +165,15 @@ mod tests {
 
     use super::*;
     use datex_core::{
+        global::{
+            dxb_block::{
+                dxb_builder::DXBBlockBuilder,
+                unaddressed_dxb_block::UnaddressedDXBBlock,
+            },
+            protocol_structures::{
+                block_header::BlockId, routing_header::EndpointReceivers,
+            },
+        },
         network::com_interfaces::{
             com_interface::factory::SendSuccess,
             default_setup_data::webrtc::{
@@ -172,12 +181,8 @@ mod tests {
             },
         },
         utils::async_iterators::async_next_pin_box,
+        values::core_values::endpoint::Endpoint,
     };
-    use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
-    use datex_core::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
-    use datex_core::global::protocol_structures::block_header::BlockId;
-    use datex_core::global::protocol_structures::routing_header::EndpointReceivers;
-    use datex_core::values::core_values::endpoint::Endpoint;
 
     pub struct MemoryWebRTCSignaling {
         tx: mpsc::Sender<WebRTCSignalDX>,
@@ -324,7 +329,11 @@ mod tests {
             .with_is_end_of_context(true)
             .with_is_end_of_section(true)
             .build_unencrypted()
-            .build_addressed_block(EndpointReceivers::new_single(Endpoint::LOCAL), 0, false)
+            .build_addressed_block(
+                EndpointReceivers::new_single(Endpoint::LOCAL),
+                0,
+                false,
+            )
     }
 
     #[tokio::test]
@@ -364,14 +373,16 @@ mod tests {
         let mut offerer_socket = next_socket(&mut offerer_interface).await;
         let mut answerer_socket = next_socket(&mut answerer_interface).await;
 
-        let offerer_to_answerer_bytes = build_example_block(b"hello from offerer");
+        let offerer_to_answerer_bytes =
+            build_example_block(b"hello from offerer");
 
         send_block(&offerer_socket, offerer_to_answerer_bytes.clone()).await;
 
         let received_on_answerer = next_bytes(&mut answerer_socket).await;
         assert_eq!(received_on_answerer, offerer_to_answerer_bytes);
 
-        let answerer_to_offerer_bytes = build_example_block(b"hello from answerer");
+        let answerer_to_offerer_bytes =
+            build_example_block(b"hello from answerer");
 
         send_block(&answerer_socket, answerer_to_offerer_bytes.clone()).await;
 
