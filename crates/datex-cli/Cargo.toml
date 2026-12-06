@@ -24,7 +24,7 @@ datex-core = { version = "0.0.16", default-features = false, features = [
     "lsp_tokio",
     "value_display"
 ] }
-datex-native = { path = "../datex-native", version = "0.0.12" }
+datex-native = { path = "../datex-native", version = "0.0.13" }
 
 tokio = { version = "1.17.0", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
