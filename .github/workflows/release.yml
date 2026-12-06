@@ -27,10 +27,10 @@ jobs:
           #            ext: ''
 
           # macOS (x86 and Apple Silicon)
-          - target: x86_64-apple-darwin
-            os_name: macos-x86_64
-            run_on: macos-latest
-            ext: ""
+#          - target: x86_64-apple-darwin
+#            os_name: macos-x86_64
+#            run_on: macos-latest
+#            ext: ""
           - target: aarch64-apple-darwin
             os_name: macos-aarch64
             run_on: macos-latest
@@ -87,23 +87,23 @@ jobs:
           # Verify pkg-config can find target libraries
           pkg-config --print-variables libudev || echo "libudev.pc not found"
 
-      - name: Install OpenSSL on macOS
-        if: matrix.target == 'x86_64-apple-darwin'
-        run: |
-          # Ensure Rosetta is installed
-          softwareupdate --install-rosetta --agree-to-license || true
-          if [ ! -d /usr/local/Homebrew ]; then
-            arch -x86_64 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-          fi
-
-          # install x86 openssl
-          arch -x86_64 /usr/local/bin/brew update
-          arch -x86_64 /usr/local/bin/brew install openssl@3 pkg-config
-
-          # Export x86 OpenSSL env vars
-          echo "OPENSSL_DIR=/usr/local/opt/openssl@3" >> $GITHUB_ENV
-          echo "PKG_CONFIG_PATH=/usr/local/opt/openssl@3/lib/pkgconfig" >> $GITHUB_ENV
-          echo "PKG_CONFIG_LIBDIR=/usr/local/opt/openssl@3/lib/pkgconfig" >> $GITHUB_ENV
+#      - name: Install OpenSSL on macOS
+#        if: matrix.target == 'x86_64-apple-darwin'
+#        run: |
+#          # Ensure Rosetta is installed
+#          softwareupdate --install-rosetta --agree-to-license || true
+#          if [ ! -d /usr/local/Homebrew ]; then
+#            arch -x86_64 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+#          fi
+#
+#          # install x86 openssl
+#          arch -x86_64 /usr/local/bin/brew update
+#          arch -x86_64 /usr/local/bin/brew install openssl@3 pkg-config
+#
+#          # Export x86 OpenSSL env vars
+#          echo "OPENSSL_DIR=/usr/local/opt/openssl@3" >> $GITHUB_ENV
+#          echo "PKG_CONFIG_PATH=/usr/local/opt/openssl@3/lib/pkgconfig" >> $GITHUB_ENV
+#          echo "PKG_CONFIG_LIBDIR=/usr/local/opt/openssl@3/lib/pkgconfig" >> $GITHUB_ENV
 
       - name: Build OpenSSL for Windows cross-compile
         if: matrix.target == 'x86_64-pc-windows-gnu'
