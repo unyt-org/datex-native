@@ -1,6 +1,6 @@
 [package]
 name = "datex-native"
-version = "0.0.12"
+version = "0.0.13"
 description = "DATEX Native Extensions"
 authors = [
     "Benedikt Strehle <benedikt@unyt.org>",
