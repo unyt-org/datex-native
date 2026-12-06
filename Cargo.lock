@@ -954,9 +954,7 @@ dependencies = [
 
 [[package]]
 name = "datex-core"
-version = "0.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4198d2f0a938b535c1c833e1391b471cb028667fb692985165a98bf68de87444"
+version = "0.0.16"
 dependencies = [
  "async-select",
  "bigdecimal",
@@ -1011,8 +1009,6 @@ dependencies = [
 [[package]]
 name = "datex-facades"
 version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "527553147ad4263d1729b00a9fa601145939df17df9d878c6da3ad62c006f253"
 dependencies = [
  "bs58",
 ]
@@ -1020,8 +1016,6 @@ dependencies = [
 [[package]]
 name = "datex-impls-native"
 version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2696acbc27cea04fa8c5c60d080a894c967d7659876d872d369daadebd787b51"
 dependencies = [
  "datex-facades",
  "openssl",
@@ -1032,8 +1026,6 @@ dependencies = [
 [[package]]
 name = "datex-macro-utils"
 version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65f6eac334c1b1252f2ca4577ead9b1b7ed2b1227efa496cc7a261a8ffcc23c4"
 dependencies = [
  "datex-core",
  "proc-macro2",
@@ -1044,8 +1036,6 @@ dependencies = [
 [[package]]
 name = "datex-macros-internal"
 version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50243afa308186d66e6b87e89d9c90342d114bec9c3530b02f6c282155ce2f5a"
 dependencies = [
  "deluxe",
  "pathdiff",
@@ -4028,8 +4018,7 @@ dependencies = [
 [[package]]
 name = "serde-val"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8075daef7fd08d39b83bf3606feab616391269df779fae7172f5558b3b220d10"
+source = "git+https://github.com/unyt-org/serde-value#b774c8c4316b1e5b87a5d766df6c4c8b7b6511b0"
 dependencies = [
  "ordered-float",
  "serde",
