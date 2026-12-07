@@ -4,7 +4,7 @@
         {
             type: "websocket-server",
             config: {
-                bind_address: "0.0.0.0:80",
+                bind_address: "0.0.0.0:8041",
             },
             priority: #Priority(1u16)
         },
