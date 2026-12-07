@@ -1,0 +1,26 @@
+config = "./@example.dx"
+follow_logs = true
+rust_toolchain = "nightly-2026-12-01"
+
+[source]
+kind = "release"
+value = "v0.0.12"
+
+[[exposure.published_ports]]
+container_port = 80
+host_port = 80
+protocol = "http"
+
+[[exposure.published_ports]]
+container_port = 8042
+host_port = 8042
+protocol = "tcp"
+
+[exposure.traefik]
+network = "main"
+
+[[exposure.traefik.routes]]
+domains = ["https://example.unyt.land"]
+container_port = 80
+mode = "http-and-https"
+cert_resolver = "letsencrypt"
