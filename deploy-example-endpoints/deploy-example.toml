@@ -9,7 +9,7 @@ value = "v0.0.12"
 [[exposure.published_ports]]
 container_port = 80
 host_port = 80
-protocol = "http"
+protocol = "tcp"
 
 [[exposure.published_ports]]
 container_port = 8042
