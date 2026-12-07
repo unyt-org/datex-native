@@ -19,6 +19,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+use crate::utils::paths::get_datex_base_dir;
 
 #[derive(Debug)]
 pub enum ConfigError {
@@ -123,10 +124,8 @@ pub fn get_config(
 
     // set path to the .datex folder if no vault_location is set in the config
     if config.vault_location.is_none()
-        && let Some(home_dir) = home::home_dir()
+        && let Some(vault_path) = get_datex_base_dir()
     {
-        let mut vault_path = home_dir.clone();
-        vault_path.push(".datex");
         config.vault_location = Some(vault_path.to_string_lossy().into_owned());
     }
 
