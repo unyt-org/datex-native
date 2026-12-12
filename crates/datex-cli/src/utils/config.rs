@@ -19,6 +19,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+use datex_core::random::RandomState;
+use datex_core::indexmap::IndexMap;
 use crate::utils::paths::get_datex_base_dir;
 
 #[derive(Debug)]
@@ -120,8 +122,6 @@ pub fn get_config(
         None => RuntimeConfig::default(),
     };
 
-    config.load_host_env_vars();
-
     // set path to the .datex folder if no vault_location is set in the config
     if config.vault_location.is_none()
         && let Some(vault_path) = get_datex_base_dir()
@@ -130,6 +130,16 @@ pub fn get_config(
     }
 
     Ok(config)
+}
+
+pub fn load_host_env_vars() -> IndexMap<String, String, RandomState> {
+    let mut env_vars = IndexMap::default();
+    // add all host environment variables to the runtime's custom
+    // environment variables
+    for (key, value) in std::env::vars() {
+        env_vars.insert(key, value);
+    }
+    env_vars
 }
 
 pub async fn run_runtime_with_config<AppReturn, AppFuture>(
@@ -144,10 +154,13 @@ where
 
     let device_info = os_info::get();
 
+    let env = load_host_env_vars();
+
     let runner = RuntimeRunner::new(
         config,
         CustomRuntimeInfo {
             device_type: Some(device_info.to_string()),
+            env,
             ..Default::default()
         },
     )
