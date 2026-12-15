@@ -1,3 +1,4 @@
+use log::{info, warn};
 use bytes::Bytes;
 use core::{convert::Infallible, str::FromStr};
 use http_body_util::{BodyExt, StreamBody};
@@ -8,7 +9,7 @@ use hyper::{
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use std::{net::SocketAddr, ops::Deref};
+use std::{collections::HashMap, net::SocketAddr, ops::Deref};
 use tokio::{net::TcpListener, sync::mpsc};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
@@ -29,12 +30,14 @@ use datex_core::{
         },
     },
 };
-use log::{info, warn};
 
 /// Header that marks a request as a receive request
 const DATEX_RECEIVE_HEADER: &str = "x-datex-receive";
+/// Header to link send requests to the receive stream of the same client
+const DATEX_SESSION_HEADER: &str = "x-datex-session";
 
 type Chunk = Result<Frame<Bytes>, Infallible>;
+type ResponseBody = StreamBody<UnboundedReceiverStream<Chunk>>;
 
 pub struct HttpRequest {
     method: Method,
@@ -48,6 +51,28 @@ impl HttpRequest {
     fn is_receive(&self) -> bool {
         self.headers.contains_key(DATEX_RECEIVE_HEADER)
     }
+
+    fn session(&self) -> Option<String> {
+        self.headers
+            .get(DATEX_SESSION_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+    }
+}
+
+fn with_cors(builder: hyper::http::response::Builder) -> hyper::http::response::Builder {
+    builder
+        .header("access-control-allow-origin", "*")
+        .header("access-control-allow-methods", "POST, OPTIONS")
+        .header(
+            "access-control-allow-headers",
+            "content-type, x-datex-receive, x-datex-session",
+        )
+}
+
+fn empty_body() -> ResponseBody {
+    let (_tx, rx) = mpsc::unbounded_channel::<Chunk>();
+    StreamBody::new(UnboundedReceiverStream::new(rx))
 }
 
 async fn run_http_server(
@@ -72,18 +97,15 @@ async fn run_http_server(
 
                     // Handle CORS preflight request
                     if parts.method == Method::OPTIONS {
-                        let (_tx, rx) = mpsc::unbounded_channel::<Chunk>();
-                        return Ok(hyper::Response::builder()
-                            .status(204)
-                            .header("access-control-allow-origin", "*")
-                            .header("access-control-allow-methods", "POST, OPTIONS")
-                            .header("access-control-allow-headers", "content-type, x-datex-receive")
-                            .body(StreamBody::new(UnboundedReceiverStream::new(rx)))
-                            .unwrap());
+                        return Ok::<_, hyper::Error>(
+                            with_cors(hyper::Response::builder())
+                                .status(204)
+                                .body(empty_body())
+                                .unwrap(),
+                        );
                     }
 
                     let body = body.collect().await?.to_bytes();
-
                     let (response_tx, response_rx) =
                         mpsc::unbounded_channel::<Chunk>();
 
@@ -95,16 +117,15 @@ async fn run_http_server(
                         response_tx,
                     });
 
-                    Ok::<_, hyper::Error>(
-                        hyper::Response::builder()
-                            .header("content-type", "application/datex")
-                            .header("cache-control", "no-cache")
-                            .header("x-accel-buffering", "no")
-                            .body(StreamBody::new(
-                                UnboundedReceiverStream::new(response_rx),
-                            ))
-                            .unwrap(),
-                    )
+                    Ok(with_cors(hyper::Response::builder())
+                        .header("content-type", "application/datex")
+                        .header("x-content-type-options", "nosniff")
+                        .header("cache-control", "no-cache")
+                        .header("x-accel-buffering", "no")
+                        .body(StreamBody::new(UnboundedReceiverStream::new(
+                            response_rx,
+                        )))
+                        .unwrap())
                 }
             });
 
@@ -153,21 +174,43 @@ impl HTTPServerInterfaceSetupDataNative {
                 ..Self::get_default_properties()
             },
             async gen move {
-                // create new tmp socket for each new incoming request
+                // get session id
+                let mut sessions: HashMap<String, mpsc::UnboundedSender<Vec<u8>>> =
+                    HashMap::new();
+
                 while let Some(request) = incoming_rx.recv().await {
-                    let is_receive = request.is_receive();
+                    let session = request.session();
                     info!(
-                        "Accepted new HTTP request: {} {} ({})",
+                        "Accepted new HTTP request: {} {} ({}, session: {:?})",
                         request.method,
                         request.uri,
-                        if is_receive { "receive" } else { "send" }
+                        if request.is_receive() { "receive" } else { "send" },
+                        session
                     );
-                    // yield new socket data
-                    if is_receive {
-                        yield Ok(handle_receive_request(request));
-                    } else {
-                        yield Ok(handle_send_request(request));
+
+                    if request.is_receive() {
+                        let (in_tx, in_rx) = mpsc::unbounded_channel();
+                        if !request.body.is_empty() {
+                            let _ = in_tx.send(request.body.to_vec());
+                        }
+                        if let Some(session) = session {
+                            sessions.insert(session, in_tx);
+                        }
+                        yield Ok(handle_receive_request(request, in_rx));
+                        continue;
                     }
+
+                    // send request: forward to matching receive socket
+                    if let Some(session) = &session {
+                        if let Some(in_tx) = sessions.get(session) {
+                            if in_tx.send(request.body.to_vec()).is_ok() {
+                                continue;
+                            }
+                            sessions.remove(session);
+                        }
+                    }
+
+                    yield Ok(handle_send_request(request));
                 }
             },
         ))
@@ -178,18 +221,36 @@ fn handle_send_request(request: HttpRequest) -> SocketConfiguration {
     let request_body = request.body.to_vec();
     SocketConfiguration::new_in(
         SocketProperties::new(InterfaceDirection::In, 1),
-        // handle request data
         async gen move {
             yield Ok(request_body);
         },
     )
 }
 
-fn handle_receive_request(request: HttpRequest) -> SocketConfiguration {
+fn handle_receive_request(
+    request: HttpRequest,
+    mut in_rx: mpsc::UnboundedReceiver<Vec<u8>>,
+) -> SocketConfiguration {
     let response_tx = request.response_tx;
-    SocketConfiguration::new_out(
-        SocketProperties::new(InterfaceDirection::Out, 1),
-        // each socket send callback call is streamed to the client as one chunk
+    let closed_tx = response_tx.clone();
+
+    SocketConfiguration::new_in_out(
+        SocketProperties::new(InterfaceDirection::InOut, 1),
+        async gen move {
+            loop {
+                let next = tokio::select! {
+                    data = in_rx.recv() => data,
+                    _ = closed_tx.closed() => break,
+                };
+                match next {
+                    Some(data) => yield Ok(data),
+                    None => {
+                        closed_tx.closed().await;
+                        break;
+                    }
+                }
+            }
+        },
         SendCallback::new_sync(move |block: Vec<u8>| {
             response_tx
                 .send(Ok(Frame::data(Bytes::from(block))))

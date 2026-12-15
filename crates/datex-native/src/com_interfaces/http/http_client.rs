@@ -31,6 +31,8 @@ use reqwest::header::CONTENT_TYPE;
 /// Header that marks a request as a receive request
 const DATEX_RECEIVE_HEADER: &str = "x-datex-receive";
 
+const DATEX_SESSION_HEADER: &str = "x-datex-session";
+
 #[derive(Datex, Clone)]
 #[datex(structural)]
 pub struct HTTPClientInterfaceSetupDataNative(pub HTTPClientInterfaceSetupData);
@@ -62,8 +64,11 @@ impl HTTPClientInterfaceSetupDataNative {
 
         let client = reqwest::Client::new();
 
+        let socket_properties = SocketProperties::new(InterfaceDirection::InOut, 1);
+        let session = socket_properties.uuid().to_string();
+
         let mut receive_response =
-            Self::open_receive_stream(&client, &url).await?;
+            Self::open_receive_stream(&client, &url, &session).await?;
 
         Ok(ComInterfaceConfiguration::new_single_socket(
             ComInterfaceProperties {
@@ -71,7 +76,7 @@ impl HTTPClientInterfaceSetupDataNative {
                 ..Self::get_default_properties()
             },
             SocketConfiguration::new_in_out(
-                SocketProperties::new(InterfaceDirection::InOut, 1),
+                socket_properties,
                 async gen move {
                     loop {
                         match receive_response.chunk().await {
@@ -89,7 +94,8 @@ impl HTTPClientInterfaceSetupDataNative {
                 SendCallback::new_async(move |block: Vec<u8>| {
                     let client = client.clone();
                     let url = url.clone();
-                    async move { Self::post_block(&client, &url, block).await }
+                    let session = session.clone();
+                    async move { Self::post_block(&client, &url, &session, block).await }
                 }),
             ),
         ))
@@ -98,6 +104,7 @@ impl HTTPClientInterfaceSetupDataNative {
     async fn open_receive_stream(
         client: &reqwest::Client,
         url: &str,
+        session: &str,
     ) -> Result<reqwest::Response, ComInterfaceCreateError> {
         let response = tokio::time::timeout(
             Self::OPEN_TIMEOUT,
@@ -105,6 +112,7 @@ impl HTTPClientInterfaceSetupDataNative {
                 .post(url)
                 .header(CONTENT_TYPE, "application/octet-stream")
                 .header(DATEX_RECEIVE_HEADER, "true")
+                .header(DATEX_SESSION_HEADER, session)
                 .send(),
         )
             .await
@@ -129,6 +137,7 @@ impl HTTPClientInterfaceSetupDataNative {
     async fn post_block(
         client: &reqwest::Client,
         url: &str,
+        session: &str,
         block: Vec<u8>,
     ) -> Result<SendSuccess, SendFailure> {
         let body = Bytes::from(block);
@@ -136,6 +145,7 @@ impl HTTPClientInterfaceSetupDataNative {
         let response = client
             .post(url)
             .header(CONTENT_TYPE, "application/octet-stream")
+            .header(DATEX_SESSION_HEADER, session)
             .body(body.clone())
             .send()
             .await
