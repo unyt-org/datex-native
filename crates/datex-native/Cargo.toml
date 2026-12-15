@@ -51,6 +51,10 @@ rustls = { version = "0.23.41", optional = true, default-features = false, featu
     "ring",
 ] }
 linkme = "0.3.37" # FIXME: required for Datex macros
+http-body-util = "0.1.5"
+hyper = "1.13.0"
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio-stream = "0.1.19"
 
 [features]
 http = ["dep:async_tiny", "dep:reqwest"]
