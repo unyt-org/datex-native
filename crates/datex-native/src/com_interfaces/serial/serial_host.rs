@@ -18,7 +18,7 @@ use datex_core::{
                     ReconnectionConfig,
                 },
             },
-            default_setup_data::serial::serial_client::SerialClientInterfaceSetupData,
+            default_setup_data::serial::serial_host::SerialHostInterfaceSetupData,
         },
     },
 };
@@ -32,18 +32,18 @@ use tokio::task::spawn_blocking;
 
 #[derive(Datex, Clone)]
 #[datex(structural)]
-pub struct SerialClientInterfaceSetupDataNative(
-    pub SerialClientInterfaceSetupData,
+pub struct SerialHostInterfaceSetupDataNative(
+    pub SerialHostInterfaceSetupData,
 );
-impl Deref for SerialClientInterfaceSetupDataNative {
-    type Target = SerialClientInterfaceSetupData;
+impl Deref for SerialHostInterfaceSetupDataNative {
+    type Target = SerialHostInterfaceSetupData;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl SerialClientInterfaceSetupDataNative {
+impl SerialHostInterfaceSetupDataNative {
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const BUFFER_SIZE: usize = 1024;
 
@@ -125,16 +125,16 @@ impl SerialClientInterfaceSetupDataNative {
     }
 }
 
-impl ComInterfaceAsyncFactory for SerialClientInterfaceSetupDataNative {
+impl ComInterfaceAsyncFactory for SerialHostInterfaceSetupDataNative {
     fn create_interface(self) -> ComInterfaceAsyncFactoryResult {
         Box::pin(self.create_interface())
     }
 
     fn get_default_properties() -> ComInterfaceProperties {
-        SerialClientInterfaceSetupData::get_default_properties()
+        SerialHostInterfaceSetupData::get_default_properties()
     }
 
     fn get_reconnection_config() -> ReconnectionConfig {
-        SerialClientInterfaceSetupData::get_reconnection_config()
+        SerialHostInterfaceSetupData::get_reconnection_config()
     }
 }

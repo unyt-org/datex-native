@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::ops::Deref;
 
+use bytes::Bytes;
 use datex_core::{
-    channel::mpsc::create_unbounded_channel,
     macros::Datex,
     network::{
         com_hub::{
@@ -17,10 +18,20 @@ use datex_core::{
                 },
                 properties::{ComInterfaceProperties, InterfaceDirection},
             },
-            default_setup_data::http::http_client::HTTPClientInterfaceSetupData,
+            default_setup_data::{
+                http::http_client::HTTPClientInterfaceSetupData,
+                http_common::parse_http_url,
+            },
         },
     },
 };
+use log::warn;
+use reqwest::header::CONTENT_TYPE;
+
+/// Header that marks a request as a receive request
+const DATEX_RECEIVE_HEADER: &str = "x-datex-receive";
+
+const DATEX_SESSION_HEADER: &str = "x-datex-session";
 
 #[derive(Datex, Clone)]
 #[datex(structural)]
@@ -34,11 +45,30 @@ impl Deref for HTTPClientInterfaceSetupDataNative {
 }
 
 impl HTTPClientInterfaceSetupDataNative {
+    const OPEN_TIMEOUT: Duration = Duration::from_secs(15);
+
     async fn create_interface(
         self,
     ) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
-        let (response_sender, mut response_receiver) =
-            create_unbounded_channel::<Vec<u8>>();
+        let address = parse_http_url(&self.url).map_err(|_| {
+            ComInterfaceCreateError::InvalidSetupData(
+                "Invalid HTTP URL".to_string(),
+            )
+        })?;
+        if address.scheme() != "http" && address.scheme() != "https" {
+            return Err(ComInterfaceCreateError::InvalidSetupData(
+                "Invalid HTTP URL scheme".to_string(),
+            ));
+        }
+        let url = address.to_string();
+
+        let client = reqwest::Client::new();
+
+        let socket_properties = SocketProperties::new(InterfaceDirection::InOut, 1);
+        let session = socket_properties.uuid().to_string();
+
+        let mut receive_response =
+            Self::open_receive_stream(&client, &url, &session).await?;
 
         Ok(ComInterfaceConfiguration::new_single_socket(
             ComInterfaceProperties {
@@ -46,48 +76,91 @@ impl HTTPClientInterfaceSetupDataNative {
                 ..Self::get_default_properties()
             },
             SocketConfiguration::new_in_out(
-                SocketProperties::new(InterfaceDirection::InOut, 1),
+                socket_properties,
                 async gen move {
-                    while let Some(response_data) =
-                        response_receiver.next().await
-                    {
-                        yield Ok(response_data);
-                    }
-                },
-                SendCallback::new_async(move |block| {
-                    let url = self.url.clone();
-                    let mut response_sender = response_sender.clone();
-                    async move {
-                        let client = reqwest::Client::new();
-                        let response = client
-                            .post(&url)
-                            .body(block.clone())
-                            .send()
-                            .await
-                            .map_err(|e| {
-                                println!("HTTP request error: {:#?}", e);
-                                SendFailure::new(block.clone())
-                            })?;
-                        let status = response.status();
-                        let bytes = response.bytes().await.map_err(|e| {
-                            println!("HTTP response read error: {:#?}", e);
-                            SendFailure::new(block.clone())
-                        })?;
-                        response_sender.start_send(bytes.to_vec()).unwrap();
-
-                        if status.is_success() {
-                            Ok(SendSuccess::Sent)
-                        } else {
-                            println!(
-                                "HTTP request failed with status: {}",
-                                status
-                            );
-                            Err(SendFailure::new(block))
+                    loop {
+                        match receive_response.chunk().await {
+                            Ok(Some(chunk)) if chunk.is_empty() => continue,
+                            Ok(Some(chunk)) => yield Ok(chunk.to_vec()),
+                            // server ended the response
+                            Ok(None) => break,
+                            Err(e) => {
+                                warn!("HTTP receive stream error: {e:#?}");
+                                break;
+                            }
                         }
                     }
+                },
+                SendCallback::new_async(move |block: Vec<u8>| {
+                    let client = client.clone();
+                    let url = url.clone();
+                    let session = session.clone();
+                    async move { Self::post_block(&client, &url, &session, block).await }
                 }),
             ),
         ))
+    }
+
+    async fn open_receive_stream(
+        client: &reqwest::Client,
+        url: &str,
+        session: &str,
+    ) -> Result<reqwest::Response, ComInterfaceCreateError> {
+        let response = tokio::time::timeout(
+            Self::OPEN_TIMEOUT,
+            client
+                .post(url)
+                .header(CONTENT_TYPE, "application/octet-stream")
+                .header(DATEX_RECEIVE_HEADER, "true")
+                .header(DATEX_SESSION_HEADER, session)
+                .send(),
+        )
+            .await
+            .map_err(|_| {
+                ComInterfaceCreateError::connection_error_with_details(
+                    "Connection timed out",
+                )
+            })?
+            .map_err(ComInterfaceCreateError::connection_error_with_details)?;
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(ComInterfaceCreateError::connection_error_with_details(
+                format!("HTTP {status}"),
+            ));
+        }
+
+        Ok(response)
+    }
+
+    /// Sends one block as POST request
+    async fn post_block(
+        client: &reqwest::Client,
+        url: &str,
+        session: &str,
+        block: Vec<u8>,
+    ) -> Result<SendSuccess, SendFailure> {
+        let body = Bytes::from(block);
+
+        let response = client
+            .post(url)
+            .header(CONTENT_TYPE, "application/octet-stream")
+            .header(DATEX_SESSION_HEADER, session)
+            .body(body.clone())
+            .send()
+            .await
+            .map_err(|e| {
+                warn!("HTTP request error: {e:#?}");
+                SendFailure::new(body.to_vec())
+            })?;
+
+        let status = response.status();
+        if status.is_success() {
+            Ok(SendSuccess::Sent)
+        } else {
+            warn!("HTTP request failed with status: {status}");
+            Err(SendFailure::new(body.to_vec()))
+        }
     }
 }
 
