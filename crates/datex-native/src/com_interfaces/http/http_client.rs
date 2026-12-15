@@ -20,7 +20,7 @@ use datex_core::{
             },
             default_setup_data::{
                 http::http_client::HTTPClientInterfaceSetupData,
-                http_common::parse_url,
+                http_common::parse_http_url,
             },
         },
     },
@@ -50,7 +50,7 @@ impl HTTPClientInterfaceSetupDataNative {
     async fn create_interface(
         self,
     ) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
-        let address = parse_url(&self.url).map_err(|_| {
+        let address = parse_http_url(&self.url).map_err(|_| {
             ComInterfaceCreateError::InvalidSetupData(
                 "Invalid HTTP URL".to_string(),
             )
