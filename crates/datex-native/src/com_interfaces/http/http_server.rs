@@ -3,13 +3,18 @@ use bytes::Bytes;
 use core::{convert::Infallible, str::FromStr};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::{
-    HeaderMap, Method, Uri,
+    HeaderMap, Method,
     body::{Frame, Incoming},
     server::conn::http1,
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use std::{collections::HashMap, net::SocketAddr, ops::Deref};
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    ops::Deref,
+    sync::{Arc, Mutex},
+};
 use tokio::{net::TcpListener, sync::mpsc};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
@@ -38,26 +43,47 @@ const DATEX_SESSION_HEADER: &str = "x-datex-session";
 
 type Chunk = Result<Frame<Bytes>, Infallible>;
 type ResponseBody = StreamBody<UnboundedReceiverStream<Chunk>>;
+type Sessions = Arc<Mutex<HashMap<String, mpsc::UnboundedSender<Vec<u8>>>>>;
 
 pub struct HttpRequest {
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
     body: Bytes,
     response_tx: mpsc::UnboundedSender<Chunk>,
+    /// only set for receive requests
+    session_rx: Option<mpsc::UnboundedReceiver<Vec<u8>>>,
 }
 
-impl HttpRequest {
-    fn is_receive(&self) -> bool {
-        self.headers.contains_key(DATEX_RECEIVE_HEADER)
-    }
+fn get_session(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(DATEX_SESSION_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+}
 
-    fn session(&self) -> Option<String> {
-        self.headers
-            .get(DATEX_SESSION_HEADER)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned)
+/// Opens a new session for a receive request
+fn open_session(
+    sessions: &Sessions,
+    session: Option<String>,
+    body: &Bytes,
+) -> mpsc::UnboundedReceiver<Vec<u8>> {
+    let (tx, rx) = mpsc::unbounded_channel();
+    if !body.is_empty() {
+        let _ = tx.send(body.to_vec());
     }
+    let mut sessions = sessions.lock().unwrap();
+    sessions.retain(|_, tx| !tx.is_closed());
+    if let Some(session) = session {
+        sessions.insert(session, tx);
+    }
+    rx
+}
+
+/// Send a block to the receive stream of the session
+fn send_to_session(sessions: &Sessions, session: &str, body: &Bytes) -> bool {
+    sessions
+        .lock()
+        .unwrap()
+        .get(session)
+        .is_some_and(|tx| tx.send(body.to_vec()).is_ok())
 }
 
 fn with_cors(builder: hyper::http::response::Builder) -> hyper::http::response::Builder {
@@ -79,6 +105,7 @@ async fn run_http_server(
     listener: TcpListener,
     incoming: mpsc::UnboundedSender<HttpRequest>,
 ) {
+    let sessions = Sessions::default();
     loop {
         let stream = match listener.accept().await {
             Ok((stream, _)) => stream,
@@ -88,10 +115,12 @@ async fn run_http_server(
             }
         };
         let incoming = incoming.clone();
+        let sessions = sessions.clone();
 
         tokio::spawn(async move {
             let service = service_fn(move |req: hyper::Request<Incoming>| {
                 let incoming = incoming.clone();
+                let sessions = sessions.clone();
                 async move {
                     let (parts, body) = req.into_parts();
 
@@ -106,15 +135,33 @@ async fn run_http_server(
                     }
 
                     let body = body.collect().await?.to_bytes();
+                    let session = get_session(&parts.headers);
+                    let is_receive =
+                        parts.headers.contains_key(DATEX_RECEIVE_HEADER);
+
+                    // send request with session
+                    if !is_receive && let Some(session) = &session {
+                        let status = if send_to_session(&sessions, session, &body) {
+                            200
+                        } else {
+                            warn!("Rejected HTTP request for closed session {session}");
+                            410
+                        };
+                        return Ok(with_cors(hyper::Response::builder())
+                            .status(status)
+                            .body(empty_body())
+                            .unwrap());
+                    }
+
+                    let session_rx = is_receive
+                        .then(|| open_session(&sessions, session, &body));
                     let (response_tx, response_rx) =
                         mpsc::unbounded_channel::<Chunk>();
 
                     let _ = incoming.send(HttpRequest {
-                        method: parts.method,
-                        uri: parts.uri,
-                        headers: parts.headers,
                         body,
                         response_tx,
+                        session_rx,
                     });
 
                     Ok(with_cors(hyper::Response::builder())
@@ -174,43 +221,11 @@ impl HTTPServerInterfaceSetupDataNative {
                 ..Self::get_default_properties()
             },
             async gen move {
-                // get session id
-                let mut sessions: HashMap<String, mpsc::UnboundedSender<Vec<u8>>> =
-                    HashMap::new();
-
-                while let Some(request) = incoming_rx.recv().await {
-                    let session = request.session();
-                    info!(
-                        "Accepted new HTTP request: {} {} ({}, session: {:?})",
-                        request.method,
-                        request.uri,
-                        if request.is_receive() { "receive" } else { "send" },
-                        session
-                    );
-
-                    if request.is_receive() {
-                        let (in_tx, in_rx) = mpsc::unbounded_channel();
-                        if !request.body.is_empty() {
-                            let _ = in_tx.send(request.body.to_vec());
-                        }
-                        if let Some(session) = session {
-                            sessions.insert(session, in_tx);
-                        }
-                        yield Ok(handle_receive_request(request, in_rx));
-                        continue;
-                    }
-
-                    // send request: forward to matching receive socket
-                    if let Some(session) = &session {
-                        if let Some(in_tx) = sessions.get(session) {
-                            if in_tx.send(request.body.to_vec()).is_ok() {
-                                continue;
-                            }
-                            sessions.remove(session);
-                        }
-                    }
-
-                    yield Ok(handle_send_request(request));
+                while let Some(mut request) = incoming_rx.recv().await {
+                    yield Ok(match request.session_rx.take() {
+                        Some(rx) => handle_receive_request(request, rx),
+                        None => handle_send_request(request),
+                    });
                 }
             },
         ))

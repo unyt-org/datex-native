@@ -16,7 +16,10 @@ use datex_core::{
                     SendCallback, SendFailure, SendSuccess,
                     SocketConfiguration, SocketProperties,
                 },
-                properties::{ComInterfaceProperties, InterfaceDirection},
+                properties::{
+                    ComInterfaceProperties, InterfaceDirection,
+                    ReconnectionConfig,
+                },
             },
             default_setup_data::{
                 http::http_client::HTTPClientInterfaceSetupData,
@@ -171,5 +174,9 @@ impl ComInterfaceAsyncFactory for HTTPClientInterfaceSetupDataNative {
 
     fn get_default_properties() -> ComInterfaceProperties {
         HTTPClientInterfaceSetupData::get_default_properties()
+    }
+
+    fn get_reconnection_config() -> ReconnectionConfig {
+        ReconnectionConfig::reconnect()
     }
 }
