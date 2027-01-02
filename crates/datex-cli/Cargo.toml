@@ -22,7 +22,8 @@ datex-core = { version = "0.0.16", default-features = false, features = [
     "syntax_highlighting_legacy",
     "compiler",
     "lsp_tokio",
-    "value_display"
+    "value_display",
+    "dif_native_types"
 ] }
 datex-native = { path = "../datex-native", version = "0.0.13" }
 

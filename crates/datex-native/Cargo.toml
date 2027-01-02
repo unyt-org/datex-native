@@ -20,6 +20,7 @@ datex-core = { version = "0.0.16", default-features = false, features = [
     "disassembler",
     "syntax_highlighting_legacy",
     "compiler",
+    "dif_native_types",
 ] }
 
 futures-util = { version = "0.3" }
