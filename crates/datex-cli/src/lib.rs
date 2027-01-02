@@ -24,6 +24,7 @@ use crate::{
     utils::config::{ConfigError, run_runtime_with_config},
 };
 use command_line_args::{Subcommands, get_command};
+use crate::utils::config::load_host_env_vars;
 
 pub async fn run() {
     let command = get_command();
@@ -43,10 +44,13 @@ pub async fn run() {
                 let stdin = tokio::io::stdin().compat();
                 let stdout = tokio::io::stdout().compat_write();
 
+                let env = load_host_env_vars();
+
                 RuntimeRunner::new(
                     RuntimeConfig::new_with_endpoint(Endpoint::default()),
                     CustomRuntimeInfo {
                         device_type: Some("datex-lsp".to_string()),
+                        env,
                         ..Default::default()
                     },
                 )

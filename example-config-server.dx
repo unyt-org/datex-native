@@ -15,6 +15,13 @@
                 port: 8042u16,
             },
             priority: #None
+        },
+        {
+            type: "http-server",
+            config: {
+                bind_address: "0.0.0.0:8044"
+            },
+            priority: #None
         }
     ]
 }

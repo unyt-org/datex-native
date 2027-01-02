@@ -18,9 +18,9 @@ name = "datex"
 path = "./src/main.rs"
 
 [dependencies]
-datex-native = { path = "../datex-native", version = "0.0.12" }
+datex-native = { path = "../datex-native", version = "0.0.13" }
 datex-native-macros = { path = "../datex-native-macros", version = "0.0.4" }
-datex_cli = { path = "../datex-cli", version = "0.0.12" }
+datex_cli = { path = "../datex-cli", version = "0.0.13" }
 
 tokio = { version = "1.17.0", features = ["full"] }
 

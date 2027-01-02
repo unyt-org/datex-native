@@ -15,7 +15,7 @@ pub fn register_native_interface_factories(com_hub: &ComHub) {
     }
     #[cfg(feature = "serial")]
     {
-        com_hub.register_async_interface_factory::<serial::serial_client::SerialClientInterfaceSetupDataNative>();
+        com_hub.register_async_interface_factory::<serial::serial_host::SerialHostInterfaceSetupDataNative>();
     }
     #[cfg(feature = "tcp")]
     {
